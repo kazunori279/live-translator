@@ -148,8 +148,8 @@ def _glossary_section(entries: list[GlossaryEntry]) -> str:
     )
 
 
-MODEL = os.getenv("DEMO_AGENT_MODEL", "gemini-3.1-flash-live-preview")
-SIMUL_MODEL = "gemini-3.5-live-translate-preview"
+MODEL = os.getenv("DEMO_AGENT_MODEL", "gemini-4-live")
+SIMUL_MODEL = os.getenv("SIMUL_AGENT_MODEL", "gemini-4-live-translate")
 
 # The 30 prebuilt voices the Live API exposes, with the tone descriptor Google
 # publishes for each. Both MODEL and SIMUL_MODEL accept any of them.
