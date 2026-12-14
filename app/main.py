@@ -168,7 +168,10 @@ app = FastAPI()
 static_dir = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
-client = genai.Client(api_key=os.environ["GOOGLE_API_KEY"])
+client = genai.Client(
+    api_key=os.environ["GOOGLE_API_KEY"],
+    http_options=types.HttpOptions(api_version="v1beta"),
+)
 TEXT_TRANSLATION_MODEL = os.getenv("TEXT_TRANSLATION_MODEL", "gemini-3.5-flash-lite")
 
 
