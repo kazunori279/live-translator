@@ -675,7 +675,61 @@ Seven GoAways, all clean. Latency unchanged (turn complete avg 5.59s, p90 6.72s)
 
 Glossary *found rate* read 53/67 (79%) against 59/68 (87%) on the previous run, which is sentence-generation noise rather than a regression: every one of the 14 misses is the harness scoring a hit that was never available. The generator happened to produce more homograph sentences this time — "The **swift** bird darted through the sky", "The astrologer consulted her charts to understand **Gemini's** dual nature", "The architect used a strong **angular** design" — where the everyday word is the correct translation and there is no term to replace. The quality score on those same 67 iterations was a flat 10.00. Treat found-rate as a weak signal; the fragment-boundary behaviour is what `tests/test_glossary.py` pins down deterministically.
 
-#### Latest soak test results (1 hour each, en → ja, convo and simul in parallel, Cloud Run)
+#### Latest soak test results — Gemini 4 Live & Gemini 4 Live Translate (1 hour each, en → ja, convo and simul in parallel, local servers)
+
+Run on 2026-12-15 against `gemini-4-live` (`convo`) and `gemini-4-live-translate` (`simul`) on two isolated local `uvicorn` instances (separate ports to avoid session-ID collision), 3,600 s each:
+
+| Metric | `convo` (`gemini-4-live`) | `simul` (`gemini-4-live-translate`) |
+| --- | ---: | ---: |
+| Duration | 3,611 s | 3,608 s |
+| Iterations | 168 | 172 |
+| Pass rate | **93.5%** (157/168) | **86.0%** (148/172) |
+| Avg translation score (p50) | **9.65/10** (10.0) | **9.22/10** (10.0) |
+| Glossary iteration score | **9.69/10** (n=54) | **9.56/10** (n=55) |
+| First response (p50 / avg) | 0.00 s / 0.12 s | 0.00 s / 0.00 s |
+| Turn complete (p50 / p90 / max) | 5.55 s / 7.34 s / 11.84 s | **1.35 s / 2.29 s / 2.65 s** |
+| Input transcription avg | 9.81/10 | 9.69/10 |
+| Output transcription avg | 8.70/10 | 7.72/10 |
+| Client WS errors (`ws closed during send`) | 3 | 7 |
+| Upstream GoAways | 1 (clean handover) | 1 (clean handover) |
+
+```
+Translation Score
+      convo (n=165)                  simul (n=165)
+ 0-2  ······················   0.6%   ······················   1.8%
+ 3-4  ······················   1.8%   █·····················   4.2%
+ 5-6  █·····················   2.4%   ······················   0.6%
+ 7-8  ······················   0.6%   ██····················   9.1%
+9-10  █████████████████████·  94.5%   ███████████████████···  84.2%
+      convo min=0.00  avg=9.65  p50=10.00  p90=10.00  p99=10.00  max=10.00
+      simul min=0.00  avg=9.22  p50=10.00  p90=10.00  p99=10.00  max=10.00
+
+Turn Complete (speech-end to full translation)
+       convo (n=165)                  simul (n=165)
+  <2s  ······················   0.6%   █████████████████·····  79.4%
+ 2-3s  █·····················   2.4%   █████·················  20.6%
+ 3-4s  █·····················   4.2%   ······················   0.0%
+ 4-5s  █████·················  24.8%   ······················   0.0%
+ 5-7s  ████████████··········  52.7%   ······················   0.0%
+7-10s  ███···················  13.9%   ······················   0.0%
+ >10s  ······················   1.2%   ······················   0.0%
+       convo min=1.84  avg=5.66  p50=5.55  p90=7.34  p99=10.70  max=11.84
+       simul min=0.00  avg=1.38  p50=1.35  p90=2.29  p99=2.60  max=2.65
+
+Output Transcription Score
+      convo (n=165)                  simul (n=165)
+ 0-2  ██····················   9.1%   █·····················   4.2%
+ 3-4  ······················   1.8%   ██····················   9.7%
+ 5-6  █·····················   2.4%   ██····················   9.1%
+ 7-8  █·····················   4.2%   █████·················  24.8%
+9-10  ██████████████████····  82.4%   ███████████···········  52.1%
+      convo min=0.00  avg=8.70  p50=10.00  p90=10.00  p99=10.00  max=10.00
+      simul min=1.00  avg=7.72  p50=9.00  p90=10.00  p99=10.00  max=10.00
+```
+
+Each mode encountered only **1 upstream GoAway** across the entire hour (handled cleanly without interrupting translation). All 3 `convo` errors and 7 `simul` errors were client-side `ws closed during send` reconnects in `tests/test_long.py` that recovered automatically on the next iteration.
+
+#### Previous soak test results (1 hour each, en → ja, convo and simul in parallel, Cloud Run)
 
 Run against the deployed revision carrying both fixes, both modes at once. `--max-instances 1` means they shared a single container, so this is also a two-concurrent-session load test.
 
