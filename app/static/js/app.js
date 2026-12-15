@@ -30,6 +30,34 @@ let simulMode = localStorage.getItem(SIMUL_KEY) === "true";
 // It is now the only alternative to Simul, so it has no toggle and no stored
 // preference of its own: anything that is not Simul is a conversation.
 let convoMode = !simulMode;
+const MODEL_SETTINGS = {
+  conversation: { key: "live-translator.conversationModel", id: "conversationModelSelect" },
+  simul: { key: "live-translator.simulModel", id: "simulModelSelect" },
+};
+let activeModel = null;
+
+function getModel() {
+  const setting = MODEL_SETTINGS[simulMode ? "simul" : "conversation"];
+  return document.getElementById(setting.id).value || localStorage.getItem(setting.key) || "";
+}
+
+function populateModelSelect(mode, models, defaultModel) {
+  const setting = MODEL_SETTINGS[mode];
+  const select = document.getElementById(setting.id);
+  const saved = localStorage.getItem(setting.key);
+  const chosen = models.includes(saved) ? saved : defaultModel;
+  select.replaceChildren();
+  for (const model of models) {
+    const option = document.createElement("option");
+    option.value = model;
+    option.textContent = model + (model === defaultModel ? " (default)" : "");
+    option.selected = model === chosen;
+    select.appendChild(option);
+  }
+  localStorage.setItem(setting.key, chosen);
+  select.disabled = false;
+  select.onchange = () => localStorage.setItem(setting.key, select.value);
+}
 
 const sourceLangSelect = document.getElementById("sourceLang");
 const targetLangSelect = document.getElementById("targetLang");
@@ -239,8 +267,8 @@ let connectedTarget = null;
 async function loadLanguages() {
   const resp = await fetch("/api/languages");
   const data = await resp.json();
-  window._modelName = data.model;
-  window._simulModelName = data.simulModel;
+  populateModelSelect("conversation", data.conversationModels || [data.model], data.model);
+  populateModelSelect("simul", data.simulModels || [data.simulModel], data.simulModel);
 
   populateVoiceSelect(data.voices, data.defaultVoice);
 
@@ -282,7 +310,8 @@ async function loadLanguages() {
   // fallback, and Simul remaps the target on top of that. Either way the
   // session opened a moment ago is on a pair that is no longer on screen, so
   // reopen it rather than leave the two disagreeing.
-  if (sourceLangSelect.value !== connectedSource || targetLangSelect.value !== connectedTarget) {
+  if (sourceLangSelect.value !== connectedSource || targetLangSelect.value !== connectedTarget ||
+      (activeModel !== null && getModel() !== activeModel)) {
     reconnectWithNewLanguage();
   }
 }
@@ -311,6 +340,9 @@ let currentInputTranscriptionElement = null;
 let currentInputRawText = "";
 let currentOutputTranscriptionId = null;
 let currentOutputTranscriptionElement = null;
+// Keep the first output as an insertion anchor until the turn ends, even
+// after its finished event clears currentOutputTranscriptionElement.
+let firstOutputTranscriptionElement = null;
 let currentOutputRawText = "";
 let inputTranscriptionFinished = false;
 let hasOutputTranscriptionInTurn = false;
@@ -337,6 +369,7 @@ function finalizeTurn() {
   currentInputRawText = "";
   currentOutputTranscriptionId = null;
   currentOutputTranscriptionElement = null;
+  firstOutputTranscriptionElement = null;
   currentOutputRawText = "";
   inputTranscriptionFinished = false;
   hasOutputTranscriptionInTurn = false;
@@ -450,9 +483,10 @@ function connectWebsocket() {
     startAudioButton.disabled = false;
     pttToggle.disabled = false;
     // First message must be the setup payload (carries the per-browser
-    // glossary and the chosen output voice).
+    // glossary, output voice and mode-specific model).
     activeVoice = getVoice();
-    websocket.send(JSON.stringify({ glossary: getGlossary(), voice: activeVoice }));
+    activeModel = getModel();
+    websocket.send(JSON.stringify({ glossary: getGlossary(), voice: activeVoice, model: activeModel }));
   };
 
   websocket.onmessage = function (event) {
@@ -478,7 +512,9 @@ function connectWebsocket() {
           currentInputTranscriptionElement = createMessageBubble(cleanCJKSpaces(currentInputRawText), true, !isFinished);
           currentInputTranscriptionElement.id = currentInputTranscriptionId;
           currentInputTranscriptionElement.classList.add("transcription");
-          messagesDiv.appendChild(currentInputTranscriptionElement);
+          // Simul can translate before the input transcript arrives. Keep
+          // the source above its translation regardless of delivery order.
+          messagesDiv.insertBefore(currentInputTranscriptionElement, firstOutputTranscriptionElement);
         } else {
           if (isFinished) {
             currentInputRawText = transcriptionText;
@@ -513,6 +549,9 @@ function connectWebsocket() {
           currentOutputTranscriptionElement.id = currentOutputTranscriptionId;
           currentOutputTranscriptionElement.classList.add("transcription");
           messagesDiv.appendChild(currentOutputTranscriptionElement);
+          if (!firstOutputTranscriptionElement) {
+            firstOutputTranscriptionElement = currentOutputTranscriptionElement;
+          }
         } else {
           if (isFinished) {
             currentOutputRawText = transcriptionText;
@@ -602,6 +641,8 @@ function reconnectWithNewLanguage() {
     websocket.onclose = null;
     websocket.close();
   }
+  if (simulIdleTimer) { clearTimeout(simulIdleTimer); simulIdleTimer = null; }
+  finalizeTurn();
   messagesDiv.innerHTML = '';
   addSystemMessage(sessionDescription());
   connectWebsocket();
@@ -1456,10 +1497,8 @@ async function restartPlayer() {
 
 document.getElementById("applyAudio").addEventListener("click", () => {
   audioOverlay.classList.add("hidden");
-  // Devices already switched when they were picked; the voice is all that is
-  // left, and it is baked into the Live session's config, so a new choice only
-  // applies once we reconnect.
-  if (getVoice() !== activeVoice) reconnectWithNewLanguage();
+  // Devices switch immediately. Model and voice are fixed for a Live session.
+  if (getVoice() !== activeVoice || getModel() !== activeModel) reconnectWithNewLanguage();
 });
 
 document.getElementById("closeAudio").addEventListener("click", () => {
@@ -1565,11 +1604,6 @@ voiceSelect.addEventListener("change", () => {
   localStorage.setItem(VOICE_KEY, voiceSelect.value);
 });
 
-function updateModelDisplay() {
-  const el = document.getElementById("modelNameDisplay");
-  if (el) el.textContent = (simulMode ? window._simulModelName : window._modelName) || "";
-}
-
 document.getElementById("openOverlay").addEventListener("click", () => {
   window.open("/caption", "live-translator-caption");
 });
@@ -1577,5 +1611,4 @@ document.getElementById("openOverlay").addEventListener("click", () => {
 document.getElementById("openAudio").addEventListener("click", async () => {
   audioOverlay.classList.remove("hidden");
   await populateAudioDevices();
-  updateModelDisplay();
 });

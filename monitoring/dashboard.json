@@ -1,0 +1,172 @@
+{
+  "displayName": "Live Translator \u2014 sessions & errors",
+  "gridLayout": {
+    "columns": "2",
+    "widgets": [
+      {
+        "title": "How to read this dashboard",
+        "text": {
+          "format": "MARKDOWN",
+          "content": "**Sessions = accepted browser WebSocket connections**, including idle tabs. Reconnects count as new starts; Gemini session rotation does not. Tokyo + US are summed across all revisions.\n\nActive counts refresh every 30s; samples older than 2m are excluded. Allow ingestion delay. No data is not proof of zero. Log metrics begin at provisioning time. Errors count log events/retry attempts, not affected users.\n\nStructured errors include caught SDK failures (RESOURCE_EXHAUSTED / 429 vs other), including recoverable retries. The logs panel also includes platform errors and warnings."
+        }
+      },
+      {
+        "title": "Active browser sessions \u2014 both regions",
+        "scorecard": {
+          "timeSeriesQuery": {
+            "prometheusQuery": "sum(last_over_time({\"custom.googleapis.com/live_translator/active_sessions\",monitored_resource=\"generic_task\",namespace=\"live-translation\"}[2m]))"
+          },
+          "sparkChartView": {
+            "sparkChartType": "SPARK_LINE"
+          }
+        }
+      },
+      {
+        "title": "Active sessions by region",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "sum by (location) (last_over_time({\"custom.googleapis.com/live_translator/active_sessions\",monitored_resource=\"generic_task\",namespace=\"live-translation\"}[2m]))"
+              },
+              "plotType": "LINE"
+            }
+          ],
+          "yAxis": {
+            "label": "Connections",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Active sessions by mode",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "sum by (mode) (last_over_time({\"custom.googleapis.com/live_translator/active_sessions\",monitored_resource=\"generic_task\",namespace=\"live-translation\"}[2m]))"
+              },
+              "plotType": "LINE"
+            }
+          ],
+          "yAxis": {
+            "label": "Connections",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Session starts per minute",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "timeSeriesFilter": {
+                  "filter": "metric.type=\"logging.googleapis.com/user/live_translator/session_starts\" resource.type=\"cloud_run_revision\"",
+                  "aggregation": {
+                    "alignmentPeriod": "60s",
+                    "perSeriesAligner": "ALIGN_SUM",
+                    "crossSeriesReducer": "REDUCE_SUM",
+                    "groupByFields": [
+                      "metric.label.mode"
+                    ]
+                  }
+                }
+              },
+              "plotType": "LINE"
+            }
+          ],
+          "yAxis": {
+            "label": "Starts / minute",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Session starts per 24-hour bucket",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "timeSeriesFilter": {
+                  "filter": "metric.type=\"logging.googleapis.com/user/live_translator/session_starts\" resource.type=\"cloud_run_revision\"",
+                  "aggregation": {
+                    "alignmentPeriod": "86400s",
+                    "perSeriesAligner": "ALIGN_SUM",
+                    "crossSeriesReducer": "REDUCE_SUM",
+                    "groupByFields": []
+                  }
+                }
+              },
+              "plotType": "LINE"
+            }
+          ],
+          "yAxis": {
+            "label": "Starts / 24h",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "RESOURCE_EXHAUSTED / other application errors per minute",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "timeSeriesFilter": {
+                  "filter": "metric.type=\"logging.googleapis.com/user/live_translator/app_errors\" resource.type=\"cloud_run_revision\"",
+                  "aggregation": {
+                    "alignmentPeriod": "60s",
+                    "perSeriesAligner": "ALIGN_SUM",
+                    "crossSeriesReducer": "REDUCE_SUM",
+                    "groupByFields": [
+                      "metric.label.error_type"
+                    ]
+                  }
+                }
+              },
+              "plotType": "LINE"
+            }
+          ],
+          "yAxis": {
+            "label": "Error events / minute",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "HTTP 5xx responses per minute",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "timeSeriesFilter": {
+                  "filter": "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\" resource.labels.service_name=\"live-translation\" metric.labels.response_code_class=\"5xx\"",
+                  "aggregation": {
+                    "alignmentPeriod": "60s",
+                    "perSeriesAligner": "ALIGN_SUM",
+                    "crossSeriesReducer": "REDUCE_SUM"
+                  }
+                }
+              },
+              "plotType": "LINE"
+            }
+          ],
+          "yAxis": {
+            "label": "Responses / minute",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Errors and warnings \u2014 details",
+        "logsPanel": {
+          "filter": "resource.type=\"cloud_run_revision\" resource.labels.service_name=\"live-translation\" (severity>=WARNING OR jsonPayload.event=\"app_error\")",
+          "resourceNames": [
+            "projects/gcp-samples-ic0"
+          ]
+        }
+      }
+    ]
+  }
+}

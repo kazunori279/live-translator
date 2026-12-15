@@ -1,0 +1,90 @@
+NovaSmart,NovaSmart
+NovaSmart Control Center,NovaSmart Control Center
+Antigravity,Antigravity
+agy,ei ji wai,agy
+Google Cloud,Google Cloud
+Gemini,Gemini
+Gemini Enterprise,Gemini Enterprise
+Gemini Enterprise Core Assistant,Gemini Enterprise Core Assistant
+Workspace Agent,Workspace Agent
+Deep Research,Deep Research
+Agent Registry,Agent Registry
+Agent Identity,Agent Identity
+Agent Runtime,Agent Runtime
+Agent Gateway,Agent Gateway
+Model Armor,Model Armor
+Cloud Run,Cloud Run
+Cloud Audit Logs,Cloud Audit Logs
+Cloud Logging,Cloud Logging
+Logs Explorer,Logs Explorer
+BigQuery,BigQuery
+Cloud Storage,Cloud Storage
+Gen AI evaluation service,layanan evaluasi AI generatif
+IAM,IAM
+MCP,MCP
+A2A,A2A
+API,API
+CLI,CLI
+SDK,SDK
+PII,PII
+SQL,SQL
+GitHub,GitHub
+Price Match Agent,Price Match Agent
+Markdown Strategy Agent,Markdown Strategy Agent
+Customer Personalization Agent,Customer Personalization Agent
+Promo Agent,Promo Agent
+BetaBuy,BetaBuy
+Governance Scorecard,Kartu Skor Tata Kelola
+AI estate,seluruh aset AI organisasi
+agent estate,seluruh agen dalam organisasi
+shadow agent,agen tidak terdaftar
+service account,akun layanan
+shared login,login bersama
+platform-issued identity,identitas yang diterbitkan platform
+principal,prinsipal
+principalSubject,principalSubject
+principalEmail,principalEmail
+least privilege,hak akses minimum
+blast radius,cakupan dampak
+risk tier,tingkat risiko
+audit trail,jejak audit
+audit log,log audit
+access control,kontrol akses
+access denied,akses ditolak
+caller list,daftar pemanggil
+permitted caller,pemanggil yang diizinkan
+project-wide role,peran yang berlaku di seluruh proyek
+direct grant,pemberian izin langsung
+credential,kredensial
+workload,beban kerja
+runtime,runtime
+inbound gateway,gateway masuk
+outbound gateway,gateway keluar
+ingress,lalu lintas masuk
+egress,lalu lintas keluar
+read-only,hanya baca
+prompt injection,injeksi prompt
+jailbreak,jailbreak
+fail-open,tetap mengizinkan akses saat pemeriksaan gagal
+screening rule,aturan pemeriksaan
+harmful content,konten berbahaya
+sensitive data,data sensitif
+customer records,rekaman data pelanggan
+customer data,data pelanggan
+margin data,data margin keuntungan
+pricing data,data harga
+price match,penyesuaian harga dengan harga pesaing
+discount limit,batas diskon
+discount code,kode diskon
+escalation,eskalasi
+front desk,layanan lini depan
+back office,operasional internal
+judge model,model penilai
+scenario set,kumpulan skenario
+test case,kasus uji
+near-miss,kejadian nyaris gagal
+drift,penyimpangan
+headless mode,mode tanpa antarmuka grafis
+agent skill,keterampilan agen
+evidence,bukti
+scorecard,kartu skor

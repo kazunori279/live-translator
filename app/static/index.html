@@ -18,7 +18,7 @@
         </a>
       </div>
       <div class="header-controls">
-        <button id="openAudio" class="toggle-console-btn">Voice & Audio</button>
+        <button id="openAudio" class="toggle-console-btn">Model & Audio</button>
         <button id="openGlossary" class="toggle-console-btn">Glossary</button>
         <button id="openOverlay" class="toggle-console-btn">Caption</button>
         <div class="connection-status">
@@ -83,7 +83,7 @@
     <div class="modal-overlay hidden" id="audioOverlay">
       <div class="modal" role="dialog" aria-labelledby="audioTitle">
         <div class="modal-header">
-          <h2 id="audioTitle">Voice & Audio Settings</h2>
+          <h2 id="audioTitle">Model, Voice & Audio Settings</h2>
           <button class="modal-close" id="closeAudio" aria-label="Close">&times;</button>
         </div>
         <div class="modal-body">
@@ -97,15 +97,20 @@
             <select id="audioOutputSelect"></select>
           </div>
           <div class="audio-setting">
-            <label>Gemini Live model</label>
-            <span id="modelNameDisplay" class="model-name"></span>
+            <label for="conversationModelSelect">Conversation model</label>
+            <select id="conversationModelSelect" disabled></select>
           </div>
+          <div class="audio-setting">
+            <label for="simulModelSelect">Simultaneous translation model</label>
+            <select id="simulModelSelect" disabled></select>
+          </div>
+          <p class="modal-hint">Model choices are saved for each mode. Apply settings to reconnect with the selected model and voice.</p>
           <div class="audio-setting">
             <label for="voiceSelect">Translation voice</label>
             <select id="voiceSelect"></select>
           </div>
           <div class="audio-actions">
-            <button id="applyAudio" type="button">Change Voice and Audio Settings</button>
+            <button id="applyAudio" type="button">Apply settings</button>
           </div>
         </div>
       </div>

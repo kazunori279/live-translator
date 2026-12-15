@@ -1,0 +1,90 @@
+NovaSmart,ノバスマート,NovaSmart
+NovaSmart Control Center,ノバスマート コントロール センター,NovaSmart Control Center
+Antigravity,アンチグラビティ,Antigravity
+agy,エージーワイ,agy
+Google Cloud,グーグル クラウド,Google Cloud
+Gemini,ジェミニ,Gemini
+Gemini Enterprise,ジェミニ エンタープライズ,Gemini Enterprise
+Gemini Enterprise Core Assistant,ジェミニ エンタープライズ コア アシスタント,Gemini Enterprise Core Assistant
+Workspace Agent,ワークスペース エージェント,Workspace Agent
+Deep Research,ディープ リサーチ,Deep Research
+Agent Registry,エージェント レジストリ,Agent Registry
+Agent Identity,エージェント アイデンティティ,Agent Identity
+Agent Runtime,エージェント ランタイム,Agent Runtime
+Agent Gateway,エージェント ゲートウェイ,Agent Gateway
+Model Armor,モデル アーマー,Model Armor
+Cloud Run,クラウド ラン,Cloud Run
+Cloud Audit Logs,クラウド オーディット ログ,Cloud Audit Logs
+Cloud Logging,クラウド ロギング,Cloud Logging
+Logs Explorer,ログ エクスプローラ,Logs Explorer
+BigQuery,ビッグクエリ,BigQuery
+Cloud Storage,クラウド ストレージ,Cloud Storage
+Gen AI evaluation service,生成 AI 評価サービス
+IAM,アイエーエム,IAM
+MCP,エムシーピー,MCP
+A2A,エーツーエー,A2A
+API,エーピーアイ,API
+CLI,シーエルアイ,CLI
+SDK,エスディーケー,SDK
+PII,ピーアイアイ,PII
+SQL,エスキューエル,SQL
+GitHub,ギットハブ,GitHub
+Price Match Agent,プライス マッチ エージェント,Price Match Agent
+Markdown Strategy Agent,マークダウン ストラテジー エージェント,Markdown Strategy Agent
+Customer Personalization Agent,カスタマー パーソナライゼーション エージェント,Customer Personalization Agent
+Promo Agent,プロモ エージェント,Promo Agent
+BetaBuy,ベータバイ,BetaBuy
+Governance Scorecard,ガバナンス スコアカード,Governance Scorecard
+AI estate,組織内の AI 資産全体
+agent estate,組織内のエージェント全体
+shadow agent,未登録のエージェント
+service account,サービス アカウント
+shared login,共有ログイン
+platform-issued identity,プラットフォーム発行の ID
+principal,プリンシパル
+principalSubject,プリンシパル サブジェクト,principalSubject
+principalEmail,プリンシパル メール,principalEmail
+least privilege,最小権限
+blast radius,影響範囲
+risk tier,リスク区分
+audit trail,監査証跡
+audit log,監査ログ
+access control,アクセス制御
+access denied,アクセス拒否
+caller list,呼び出し元リスト
+permitted caller,許可された呼び出し元
+project-wide role,プロジェクト全体に適用されるロール
+direct grant,直接付与された権限
+credential,認証情報
+workload,ワークロード
+runtime,ランタイム
+inbound gateway,インバウンド ゲートウェイ
+outbound gateway,アウトバウンド ゲートウェイ
+ingress,イングレス
+egress,エグレス
+read-only,読み取り専用
+prompt injection,プロンプト インジェクション
+jailbreak,ジェイルブレイク
+fail-open,フェイル オープン
+screening rule,検査ルール
+harmful content,有害なコンテンツ
+sensitive data,機密データ
+customer records,顧客レコード
+customer data,顧客データ
+margin data,利益率データ
+pricing data,価格データ
+price match,競合価格への値合わせ
+discount limit,割引上限
+discount code,割引コード
+escalation,エスカレーション
+front desk,一次対応窓口
+back office,バックオフィス
+judge model,評価用モデル
+scenario set,シナリオ セット
+test case,テスト ケース
+near-miss,ニアミス
+drift,ドリフト
+headless mode,ヘッドレス モード
+agent skill,エージェント スキル
+evidence,証拠
+scorecard,スコアカード

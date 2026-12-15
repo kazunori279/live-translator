@@ -12,6 +12,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from anyio import CancelScope
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
@@ -31,6 +32,7 @@ from google import genai  # noqa: E402
 from google.genai import types  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
+from telemetry import JsonFormatter, SessionMiddleware, SessionTelemetry  # noqa: E402
 from translator_agent import (  # noqa: E402
     DEFAULT_VOICE,
     LANGUAGES,
@@ -48,6 +50,11 @@ from translator_agent import (  # noqa: E402
 )
 
 MAX_GLOSSARY_ENTRIES = 1000  # safety cap on per-session glossary length
+# Mode-specific allowlists also populate the browser's model selectors.
+CONVERSATION_MODELS = list(dict.fromkeys([
+    MODEL, "gemini-3.1-flash-live-preview", "gemini-3.8-live",
+]))
+SIMUL_MODELS = [SIMUL_MODEL]
 SETUP_TIMEOUT_SEC = 5  # how long to wait for the client's setup message
 CONNECT_TIMEOUT_SEC = 10
 RETRY_BACKOFF_INIT = 0.2
@@ -159,11 +166,16 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
+if os.getenv("K_SERVICE"):
+    for handler in logging.getLogger().handlers:
+        handler.setFormatter(JsonFormatter())
 
 # Suppress Pydantic serialization warnings emitted by the genai SDK.
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
 
-app = FastAPI()
+session_telemetry = SessionTelemetry()
+app = FastAPI(lifespan=session_telemetry.lifespan)
+app.add_middleware(SessionMiddleware, telemetry=session_telemetry)
 
 static_dir = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
@@ -228,9 +240,10 @@ async def translate_text(body: TextTranslationRequest):
             timeout=30,
         )
     except asyncio.TimeoutError:
+        logger.warning("Text translation timed out", exc_info=True)
         raise HTTPException(504, "Translation timed out. Please try again.") from None
     except Exception:
-        logger.warning("Text translation request failed")
+        logger.warning("Text translation request failed", exc_info=True)
         raise HTTPException(502, "Translation is unavailable. Please try again.") from None
     if any(candidate.finish_reason == "MAX_TOKENS" for candidate in response.candidates or []):
         raise HTTPException(502, "The translation is too long. Select a shorter passage.")
@@ -261,6 +274,8 @@ async def get_languages():
         "model": MODEL,
         "textModel": TEXT_TRANSLATION_MODEL,
         "simulModel": SIMUL_MODEL,
+        "conversationModels": CONVERSATION_MODELS,
+        "simulModels": SIMUL_MODELS,
         "simulLanguages": SIMUL_LANGUAGES,
         "simulPopular": SIMUL_POPULAR_LANGUAGES,
         "voices": VOICES,
@@ -283,13 +298,16 @@ async def get_default_glossary():
 class SetupData:
     glossary: list[tuple[str, str, str]] = field(default_factory=list)
     voice: str = DEFAULT_VOICE
+    model: str | None = None
 
 
 def _parse_setup(raw: str) -> SetupData:
-    """Parse the client's setup message into glossary + output voice."""
+    """Parse the client's glossary, output voice and requested Live model."""
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
+        return SetupData()
+    if not isinstance(data, dict):
         return SetupData()
     entries: list[tuple[str, str, str]] = []
     for entry in (data.get("glossary") or [])[:MAX_GLOSSARY_ENTRIES]:
@@ -309,7 +327,9 @@ def _parse_setup(raw: str) -> SetupData:
     raw_voice = data.get("voice")
     voice = resolve_voice(raw_voice if isinstance(raw_voice, str) else None)
 
-    return SetupData(glossary=entries, voice=voice)
+    raw_model = data.get("model")
+    model = raw_model if isinstance(raw_model, str) else None
+    return SetupData(glossary=entries, voice=voice, model=model)
 
 
 def _envelope_from(msg: types.LiveServerMessage) -> dict | None:
@@ -366,6 +386,19 @@ def _envelope_from(msg: types.LiveServerMessage) -> dict | None:
     return out
 
 
+async def _cancel_tasks(*tasks):
+    """Cancel owned tasks and retrieve their results, including completed ones."""
+    tasks = [task for task in tasks if task is not None]
+    for task in tasks:
+        if not task.done():
+            task.cancel()
+    if tasks:
+        # ASGI servers/test clients may use level-triggered cancellation.
+        # Shield the join so cleanup is not cancelled again at every await.
+        with CancelScope(shield=True):
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+
 @app.websocket("/ws/{user_id}/{session_id}")
 async def websocket_endpoint(
     websocket: WebSocket,
@@ -406,6 +439,10 @@ async def websocket_endpoint(
 
     glossary_entries = setup_data.glossary if setup_data else None
     voice = setup_data.voice if setup_data else DEFAULT_VOICE
+    requested_model = setup_data.model if setup_data else None
+    allowed_models = SIMUL_MODELS if simul else CONVERSATION_MODELS
+    default_model = SIMUL_MODEL if simul else MODEL
+    active_model = requested_model if requested_model in allowed_models else default_model
 
     display_map = _build_display_map(
         glossary_entries if glossary_entries is not None else load_default_glossary()
@@ -413,7 +450,6 @@ async def websocket_endpoint(
     rewriter = _TranscriptRewriter(display_map)
 
     if simul:
-        active_model = SIMUL_MODEL
         system_instruction = None
         target_code = simul_language_code(target)
         logger.info(
@@ -436,7 +472,6 @@ async def websocket_endpoint(
             "and output only their translation."
         )
         target_code = None
-        active_model = MODEL
 
     logger.info("Output voice: %s", voice)
 
@@ -507,7 +542,7 @@ async def websocket_endpoint(
                         try:
                             await current_session.send_realtime_input(text=text.strip())
                         except Exception:
-                            logger.warning("Failed to forward typed text")
+                            logger.warning("Failed to forward typed text", exc_info=True)
                             error = "Could not send text. Please try again."
                     await websocket.send_text(json.dumps(
                         {"textError": error} if error else {"textAccepted": text.strip()}
@@ -582,18 +617,19 @@ async def websocket_endpoint(
                 logger.warning("Failed to open next session", exc_info=True)
             next_ready.set()
 
-        def _cleanup_next():
+        async def _cleanup_next():
             next_ready.clear()
             if next_conn_ref[0] is not None:
                 conn = next_conn_ref[0]
                 next_conn_ref[0] = None
                 next_session_ref[0] = None
-                asyncio.create_task(conn.__aexit__(None, None, None))
+                await conn.__aexit__(None, None, None)
 
         retry_backoff = RETRY_BACKOFF_INIT
+        open_next_task = None
         while True:
             conn = None
-            open_next_task = None
+            relay_task = go_away_wait = silent_task = mirror_task = None
             error_cleanup = False
             try:
                 if open_pending:
@@ -806,7 +842,7 @@ async def websocket_endpoint(
                                 "Discarding mirrored replacement (drain recovered)"
                             )
                             mirror_session = None
-                            _cleanup_next()
+                            await _cleanup_next()
                             open_pending = False
                     else:
                         logger.debug(
@@ -847,6 +883,9 @@ async def websocket_endpoint(
                     if relay_task.done() and relay_task.exception():
                         raise relay_task.exception()
                 logger.debug("Live session ended; reopening")
+            except asyncio.CancelledError:
+                error_cleanup = True
+                raise
             except WebSocketDisconnect:
                 error_cleanup = True
                 raise
@@ -860,21 +899,24 @@ async def websocket_endpoint(
                 retry_backoff = min(retry_backoff * 2, RETRY_BACKOFF_MAX)
             finally:
                 current_session = None
+                # Stop readers before closing their socket; closing first lets
+                # the SDK raise APIError(1000) in an abandoned receive task.
+                await _cancel_tasks(relay_task, go_away_wait, silent_task, mirror_task)
                 if conn is not None:
                     try:
                         await conn.__aexit__(None, None, None)
                     except Exception:  # noqa: BLE001
                         pass
                 if error_cleanup:
-                    if open_next_task and not open_next_task.done():
-                        open_next_task.cancel()
+                    await _cancel_tasks(open_next_task)
                     # The replacement is about to be closed, so stop feeding it.
                     mirror_session = None
-                    _cleanup_next()
+                    await _cleanup_next()
                     # Nothing will set next_ready now, so the retry must open a
                     # fresh session rather than wait on it.
                     open_pending = False
 
+    up = loop_task = None
     try:
         up = asyncio.create_task(upstream_task())
         loop_task = asyncio.create_task(session_loop())
@@ -892,4 +934,6 @@ async def websocket_endpoint(
     except Exception:  # noqa: BLE001
         logger.exception("Unexpected error in streaming tasks")
     finally:
+        # Await recursive cleanup before the handler (and its event loop) exits.
+        await _cancel_tasks(up, loop_task)
         logger.debug("WebSocket handler exiting")

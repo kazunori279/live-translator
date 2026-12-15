@@ -87,13 +87,21 @@ Reach for this when the app is hearing more than you want it to — a noisy room
 
 Toggle **Push to Talk** on the right to switch from always-on to manual control. Hold the **Hold to Talk** button (or press spacebar) to transmit, release to stop.
 
-### Voice & Audio Settings
+### Model, Voice & Audio Settings
 
-Click **Voice & Audio** in the header to choose your microphone, your speaker, and the **voice** that reads the translation — 30 to pick from, each labelled with its character (`Kore — Firm`, `Sulafat — Warm`). All three are remembered by your browser.
+Click **Model & Audio** in the header to choose your microphone, your speaker, and the **voice** that reads the translation — 30 to pick from, each labelled with its character (`Kore — Firm`, `Sulafat — Warm`). All three are remembered by your browser.
 
-Microphone and speaker changes take effect straight away. Changing the voice restarts the session, which clears the transcript.
+Microphone and speaker changes take effect straight away. Applying a new voice or model restarts the session, which clears the transcript.
 
 The app remembers every microphone and speaker you have chosen, in order of preference, and always uses the best one currently plugged in. Unplug your headset mid-session and it drops to your next favourite rather than to whatever the system picks. Plug it back in and it takes over again. Choosing **System Default** clears the list — that is read as "stop managing this for me".
+
+Open the audio settings panel to choose a **Conversation model** or
+**Simultaneous translation model**. Conversation mode defaults to
+`gemini-3.1-flash-live-preview` and also offers `gemini-3.8-live`.
+Simultaneous mode uses `gemini-3.5-live-translate-preview`. Model choices are
+saved per browser and per mode; click **Apply settings** to reconnect with the
+selected model and voice. `DEMO_AGENT_MODEL` can still override the server's
+conversation default.
 
 ### Glossary
 
@@ -175,7 +183,7 @@ The dot in the top-right corner shows:
 
 You may run into echo if you are doing any of the following:
 
-- Sending sound to a speaker other than **System Default** in Voice & Audio
+- Sending sound to a speaker other than **System Default** in Model & Audio
 - Using external speakers, a PA system, or a mixing desk
 - Playing the translation on one device and picking it up with another
 - Working in a large or echoey room, or with a distant speaker
@@ -185,7 +193,7 @@ In those setups the translation comes out of the speakers, the microphone hears 
 The app pushes back on this in several ways ([how](#echo-handling)), but they only go so far. If you hear an echo, try these in order:
 
 1. **Put on headphones.** This breaks the loop at the source and always works.
-2. **Set the speaker back to System Default** in Voice & Audio. Sending audio anywhere else switches off the browser's echo cancellation — this is the most common cause of bad echo.
+2. **Set the speaker back to System Default** in Model & Audio. Sending audio anywhere else switches off the browser's echo cancellation — this is the most common cause of bad echo.
 3. **Turn the volume down**, or move the microphone further from the speakers.
 4. **Mic off** while the translation is playing, so the microphone isn't open to hear it.
 5. **Sound off**, if this machine doesn't need to play the translation at all — with nothing coming out of the speakers there is no loop to close, and the transcript and captions carry on as normal.
@@ -788,3 +796,53 @@ The interesting result is in the server logs. Over the hour the upstream Live AP
 Simul's 90.1% against convo's 99.5% is not a Cloud Run problem. Of its 22 failures, 21 are the grader marking translation quality — omitted clauses, awkward phrasing, `Vertex AI` heard as "Virtual AI" — and only 1 is infrastructure. The same split shows up locally (13 failures, all quality, 0 infrastructure), so the mode is simply judged harder: it commits to output while the speaker is still talking and cannot revise, and it carries no system instruction to steer terminology.
 
 One deployment note worth knowing. `LOG_LEVEL=INFO` silenced the `x-goog-api-key` handshake dump on the new revision immediately — zero occurrences from `live-translation-00053-22v`. But the *previous* revision kept logging it for roughly 30 minutes after the cutover, 12 more times, because `--min-instances 1` plus `--timeout 3600` keeps an old container alive draining long-lived WebSocket connections. A deploy that fixes a logging leak does not stop the leak at the moment traffic switches.
+
+### Sessions and errors dashboard
+
+`monitoring/setup.py` provisions the **Live Translator — sessions & errors**
+Cloud Monitoring dashboard and its two log-based metrics:
+
+```bash
+uv run python monitoring/setup.py YOUR_PROJECT
+```
+
+The runtime service account needs `roles/monitoring.metricWriter`. Set
+`MONITORING_PROJECT_ID` and the regional `MONITORING_REGION` on each Cloud Run
+service, and use `--no-cpu-throttling` so the 30-second heartbeat continues when
+no browser is connected. This enables instance-based billing, including idle
+CPU for minimum instances. Other environment variables must be preserved with
+`--update-env-vars`, not replaced.
+
+A session is one accepted browser WebSocket, including an idle tab. A browser
+reconnection starts a new session; upstream Gemini rotation does not. Each
+process publishes three mode-specific gauges on a unique `generic_task`
+resource. The dashboard sums both regions and all revisions, ignores samples
+older than two minutes, and publishes zeros at graceful shutdown. Values have
+sampling/ingestion delay, and abrupt termination can remain visible for up to
+two minutes plus ingestion delay. No data is not proof of zero. Existing
+connections on older revisions are not instrumented until they reconnect.
+
+Cloud Run application logs use JSON with severity. Session start/end events
+contain mode and duration, with no transcript or session/user identifier.
+ERROR records and WARNING records carrying exceptions become `app_error`
+events, classified as `resource_exhausted` (RESOURCE_EXHAUSTED or 429) or
+`other`. Recoverable retry failures count too: these are error events, not
+unique affected users. HTTP 5xx responses and a warnings/errors log panel
+provide additional visibility into platform and non-streaming failures.
+Log-based metrics start collecting at creation; they do not backfill history.
+
+Offline regression checks:
+
+```bash
+uv run python -m unittest discover -s tests -p 'test_telemetry.py'
+```
+
+WebSocket teardown cancels and awaits owned relay, GoAway, mirror, and
+replacement-connection tasks before closing their sockets. This prevents normal
+SDK close code 1000 from appearing as an unhandled asyncio error and prevents
+GoAway event waiters from leaking. Regression checks cover browser disconnect,
+server cancellation, and disconnect before/during/after a session handoff:
+
+```bash
+uv run python -m unittest discover -s tests -p 'test_session_cleanup.py'
+```

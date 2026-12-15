@@ -628,7 +628,9 @@ name = "live-translation"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "anyio" },
     { name = "fastapi" },
+    { name = "google-auth", extra = ["requests"] },
     { name = "google-genai" },
     { name = "python-dotenv" },
     { name = "uvicorn", extra = ["standard"] },
@@ -644,8 +646,10 @@ test = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anyio", specifier = ">=4.0.0" },
     { name = "certifi", marker = "extra == 'test'" },
     { name = "fastapi", specifier = ">=0.115.0" },
+    { name = "google-auth", extras = ["requests"], specifier = ">=2.0.0" },
     { name = "google-cloud-speech", marker = "extra == 'test'", specifier = ">=2.28.0" },
     { name = "google-cloud-texttospeech", marker = "extra == 'test'", specifier = ">=2.17.0" },
     { name = "google-genai", specifier = ">=2.8.0" },
